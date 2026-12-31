@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>어인섬 스도쿠</title>
+<meta name="description" content="줄마다, 색마다 한 명씩! 멤버 12명을 서로 닿지 않게 앉히는 퍼즐 120개와 오늘의 퍼즐. 설치 없이 바로 하는 비공식 팬게임">
+<meta name="theme-color" content="#5fe6e6">
+<link rel="canonical" href="https://eoinseom.github.io/sudoku/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="어인섬 스도쿠">
+<meta property="og:description" content="줄마다, 색마다 한 명씩! 멤버 12명을 서로 닿지 않게 앉히는 퍼즐 120개와 오늘의 퍼즐. 설치 없이 바로 하는 비공식 팬게임">
+<meta property="og:image" content="https://eoinseom.github.io/sudoku/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://eoinseom.github.io/sudoku/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css?v=5013aa8a">
+</head>
+<body>
+<div id="bg" aria-hidden="true"></div>
+
+<main id="home" class="screen">
+  <nav class="corner" id="homeNav"></nav>
+  <header class="title">
+    <h1><img src="art/logo.webp" alt="어인섬 스도쿠" width="1000" height="667" draggable="false"></h1>
+    <p>줄마다, 색마다 한 명씩. 서로 닿지 않게 앉혀 주세요.</p>
+  </header>
+  <div class="menu">
+    <button class="btn gold big" id="goPlay"></button>
+    <button class="btn red" id="goDaily"></button>
+    <button class="btn wood" id="goMap">스테이지 고르기</button>
+  </div>
+  <div class="crew" id="crew"></div>
+</main>
+
+<main id="game" class="screen" hidden>
+  <header class="bar">
+    <button class="icon" id="back" aria-label="나가기"></button>
+    <div class="where"><b id="zoneName"></b><span id="stageName"></span></div>
+    <div class="right" id="gameNav"></div>
+  </header>
+  <div class="table">
+    <div class="frame"><div id="board" role="grid" aria-label="퍼즐 판"></div></div>
+    <aside class="side">
+      <div class="stat">
+        <div class="air" id="air"></div>
+        <div class="clock" id="clock">0:00</div>
+      </div>
+      <div class="roster" id="roster"></div>
+      <div class="note" id="note" role="status" aria-live="polite"></div>
+      <div class="tools" id="tools"></div>
+    </aside>
+  </div>
+</main>
+
+<div id="modal" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <header><h2 id="mTitle"></h2><button class="x" id="mClose" aria-label="닫기">X</button></header>
+  <div class="body" id="mBody"></div>
+</section></div>
+
+<script src="js/logic.js?v=f2f425b8"></script>
+<script src="js/puzzles.js?v=65a01822"></script>
+<script src="js/members.js?v=d974bb30"></script>
+<script src="js/sound.js?v=79c27398"></script>
+<script src="js/game.js?v=6907be08"></script>
+</body>
+</html>
