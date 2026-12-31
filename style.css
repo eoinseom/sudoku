@@ -176,6 +176,7 @@ b { font-weight: 800; }
 .tab:hover { border-color: var(--ink); } .tab[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .stage { height: 58px; background: #fff; border: 2.5px solid #c9c6d2; border-radius: 14px; font-weight: 800; font-size: 18px; line-height: 1.2; }
 .stage:hover { border-color: var(--ink); } .stage.done { background: #d8f5f1; border-color: var(--ink); } .stage.next { background: var(--sun); border-color: var(--ink); }
+.stage:disabled { background: #eceaf0; border-color: #dcd9e2; color: #a5a1b3; cursor: default; }
 .stage small { display: block; font-weight: 500; font-size: 11px; line-height: 16px; min-height: 16px; }
 .stage .stars { gap: 0; } .stage .stars b { width: 17px; height: 17px; }
 .rule { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; } .rule b { font-size: 17px; }

@@ -319,6 +319,8 @@
     for (let k = 0; k < n; k++) if (!S.done[stageKey((at + k) % n)]) return (at + k) % n;
     return null;
   };
+  // 앞 스테이지를 깨야 다음이 열린다. 전에 골라서 하던 판은 이어서 할 수 있게 열어 둔다
+  const unlocked = i => i === 0 || !!S.done[stageKey(i)] || !!S.done[stageKey(i - 1)] || !!S.prog[stageKey(i)] || i === nextOpen();
 
   function win() {
     const g = G; g.over = true; clearHint();
@@ -347,7 +349,8 @@
       } else {
         const nx = g.i + 1;
         if (nx < Puzzles.stages.length) acts.append(btn('btn gold', seaOf(nx) === seaOf(g.i) ? '다음 스테이지' : `다음 바다: ${Zones[seaOf(nx)]}`, () => { onClose = null; closeModal(); openStage(nx); }));
-        acts.append(btn('btn wood', '스테이지 고르기', () => map()));
+        else acts.append(btn('btn gold', '첫 화면으로', home));
+        acts.append(btn('btn wood', '다시 하기', () => { onClose = null; closeModal(); openStage(g.i); }));
       }
       d.append(acts); modal(g.day ? '오늘도 모두 만났어요' : '모두 제자리에!', d, home);
     }, 900 + g.p.n * 60);
@@ -385,19 +388,19 @@
     for (let t = 0; t * 100 < all.length; t++) {
       const b = btn('tab', `${t * 100 + 1}~${Math.min(all.length, t * 100 + 100)}`, () => map(t)); b.setAttribute('aria-pressed', t === now); tabs.append(b);
     }
-    d.append(tabs, el('p', 'dim', '10번까지 점점 어려워지고, 다음 바다에서 다시 쉬워져요.'));
+    d.append(tabs, el('p', 'dim', '한 스테이지를 깨면 다음 스테이지가 열려요. 깬 스테이지는 다시 할 수 있어요.'));
     for (let a = now * 100; a < Math.min(all.length, now * 100 + 100); a += 10) {
       const ids = all.slice(a, a + 10).map((_, k) => a + k), size = ids.map(i => all[i].split('|')[1].length);
       const h = el('h3'); h.append(el('span', '', Zones[seaOf(a)]), el('small', '', `멤버 ${Math.min(...size)}~${Math.max(...size)}명`), el('em', '', `${ids.filter(i => S.done[stageKey(i)]).length} / ${ids.length}`));
       const g = el('div', 'grid');
       for (const i of ids) {
         const k = stageKey(i), r = S.done[k], b = btn('stage' + (r ? ' done' : '') + (nx === i ? ' next' : ''), String(i + 1), () => { onClose = null; closeModal(); openStage(i); });
-        b.setAttribute('aria-label', `${i + 1}번${r ? `, 별 ${r.star}개` : S.prog[k] ? ', 하는 중' : ''}`);
+        b.setAttribute('aria-label', `${i + 1}번${r ? `, 별 ${r.star}개` : S.prog[k] ? ', 하는 중' : unlocked(i) ? '' : ', 아직 잠김'}`); b.disabled = !unlocked(i);
         b.append(r ? starRow(r.star) : el('small', '', S.prog[k] ? '하는 중' : '')); g.append(b);
       }
       d.append(h, g);
     }
-    modal('스테이지 고르기', d, G && G.over ? home : undefined);
+    modal('스테이지 보기', d, undefined);
     const t = d.querySelector('.next') || tabs.children[now]; if (typeof tab === 'number') tabs.children[now].focus({ preventScroll: true }); else { t.scrollIntoView({ block: 'center' }); t.focus({ preventScroll: true }); }
   }
 
