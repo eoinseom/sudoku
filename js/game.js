@@ -153,6 +153,7 @@
     }
     $('clock').textContent = fmt(G.t);
     undoBtn.disabled = !G.hist.length;
+    hintBtn.lastChild.textContent = `힌트 ${hintsLeft()}`; hintBtn.classList.toggle('empty', !hintsLeft()); hintBtn.setAttribute('aria-label', `힌트, ${hintsLeft()}번 남음`);
   }
 
   let noteTimer;
@@ -206,7 +207,7 @@
     if (!G) return;
     const N = G.p.n ** 2;
     for (const k of ['mark', 'on', 'bad']) G[k] = new Array(N).fill(false);
-    Object.assign(G, { hist: [], air: 3, wrong: 0, hints: 0, t: 0, over: false, hint: null, refill: false, free: S.set.free });
+    Object.assign(G, { hist: [], air: 3, wrong: 0, hints: 0, t: 0, over: false, hint: null, asked: null, refill: false, free: S.set.free });
     delete S.prog[G.key]; save(); draw(); note('처음부터 다시 시작해요.');
   }
 
@@ -294,9 +295,13 @@
     if (s.place !== undefined) return { focus: [s.place], text: explain(s), act: '앉히기', cell: s.place };
     return { focus: s.focus, out: s.out, text: explain(s), act: 'X 긋기', run: () => { s.out.forEach(c => { G.mark[c] = true; }); } };
   }
+  const HINTS = 3;   // 한 판에 쓸 수 있는 힌트. '다시'를 누르면 산소와 함께 다시 채워진다
+  const hintsLeft = () => Math.max(0, HINTS - G.hints);
   function hint() {
     if (!G || G.over || G.hint) return;
-    G.hint = findHint(); G.hints++; Sound.play('hint'); draw(); keep();
+    const now = JSON.stringify([G.mark, G.on, G.bad]), again = G.asked === now;   // 판이 그대로면 같은 힌트이므로 횟수를 쓰지 않는다
+    if (!again && !hintsLeft()) { note(`이 판의 힌트 ${HINTS}번을 모두 썼어요. 이제 직접 찾아봐요!`); return; }
+    G.hint = findHint(); G.asked = now; if (!again) G.hints++; Sound.play('hint'); draw(); keep();
     const h = G.hint;
     note(h.text, 'tip', [
       btn('btn gold small', h.act, () => { G.hint = null; if (h.cell !== undefined) place(h.cell); else { push(); h.run(); note('좋아요. 이어서 찾아봐요.'); draw(); keep(); } }),
@@ -408,7 +413,7 @@
     add(mini(4, 'aaabacbbccbdcddd', { 0: 'x', 1: 'o', 2: 'x', 4: 'x' }), '한 색에 한 명', '색 구역마다 주인이 정해져 있어요. 자기 구역에 한 명만 앉아요.');
     add(mini(4, 'aabbaabbccddccdd', { 0: 'x', 1: 'x', 2: 'x', 4: 'x', 5: 'o', 6: 'x', 8: 'x', 9: 'x', 10: 'x' }), '서로 닿지 않게', '옆자리는 물론 대각선으로도 붙어 앉을 수 없어요.');
     const ul = el('ul');
-    ['한 번 누르기: 못 앉는 칸에 X 긋기', '두 번 누르기(또는 오른쪽 단추): 멤버 앉히기', '누른 채 끌기: X 여러 칸 긋기', '틀린 자리에 앉히면 산소가 하나 줄어요. 산소는 세 개예요.', '모든 퍼즐은 찍지 않고 풀 수 있어요. 막히면 힌트가 이유를 알려 줘요.'].forEach(t => ul.append(el('li', '', t)));
+    ['한 번 누르기: 못 앉는 칸에 X 긋기', '두 번 누르기(또는 오른쪽 단추): 멤버 앉히기', '누른 채 끌기: X 여러 칸 긋기', '틀린 자리에 앉히면 산소가 하나 줄어요. 산소는 세 개예요.', '모든 퍼즐은 찍지 않고 풀 수 있어요. 막히면 힌트가 이유를 알려 줘요. 힌트는 한 판에 세 번이에요.'].forEach(t => ul.append(el('li', '', t)));
     d.append(ul); const a = el('div', 'acts'); a.append(btn('btn gold', '알겠어요', closeModal)); d.append(a);
     modal('하는 법', d, undefined);
   }
@@ -455,7 +460,7 @@
   $('goMap').onclick = () => { Sound.play('button'); map(); };
   const tool = (ic, t, fn) => { const b = btn('btn tool', undefined, fn); b.append(icon(ic), el('span', '', t)); $('tools').append(b); return b; };
   const undoBtn = tool('undo', '되돌리기', undo);
-  tool('bulb', '힌트', hint).classList.add('gold');
+  const hintBtn = tool('bulb', '힌트', hint); hintBtn.classList.add('gold');
   tool('reset', '다시', () => {
     if (!G || G.over) return;
     const d = el('div', 'win'), a = el('div', 'acts'); d.append(el('p', '', '지금까지 놓은 것을 모두 치우고 처음부터 해요.'));
