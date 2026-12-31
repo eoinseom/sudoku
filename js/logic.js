@@ -57,17 +57,12 @@
   }
 
   // 지금 상태에서 가장 쉬운 다음 한 수.
-  // cand[c]: 아직 들어갈 수 있는 칸, on[c]: 이미 멤버가 있는 칸
+  // cand[c]: 아직 들어갈 수 있는 칸(이미 앉은 멤버와 부딪히는 칸은 빼고 넘긴다), on[c]: 이미 멤버가 있는 칸
   // 돌려주는 값: { type, level, place } 또는 { type, level, out:[지울 칸], focus:[근거 칸], ... }
   function nextStep(p, cand, on) {
     const n = p.n, att = attacks(p), us = units(p);
     const done = u => u.cells.some(c => on[c]);
 
-    // 이미 놓은 멤버 때문에 못 쓰는 칸 (자동 X를 껐을 때만 나온다)
-    for (let c = 0; c < n * n; c++) if (on[c]) {
-      const out = [...att[c]].filter(d => cand[d] && !on[d]);
-      if (out.length) return { type: 'seen', level: 1, out, focus: [c] };
-    }
     const open = us.filter(u => !done(u)).map(u => ({ u, cs: u.cells.filter(c => cand[c]) }));
 
     // 남은 칸이 하나뿐

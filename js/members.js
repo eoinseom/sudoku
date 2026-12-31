@@ -14,5 +14,5 @@ window.Members = [
   { name: '표밤', color: '#a3a9b8' },
 ].map((m, i) => { const f = String(i + 1).padStart(2, '0') + '.webp'; return { ...m, id: i, pic: 'art/tube/' + f, joy: 'art/joy/' + f }; });
 
-// 바다 이름. 순서는 js/puzzles.js의 zones와 같다.
+// 바다 이름. 스테이지 10개마다 차례로 바뀐다.
 window.Zones = ['얕은 바다', '산호 정원', '해초 숲', '난파선', '해저 동굴', '깊은 바다', '어인섬'];

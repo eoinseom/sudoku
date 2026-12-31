@@ -11,11 +11,15 @@
 
   // ── 저장 ───────────────────────────────────
   const KEY = 'eoinseom-sudoku';
-  const S = { done: {}, prog: {}, daily: {}, set: { sound: true, music: true, auto: true, free: false }, helped: false };
+  const S = { done: {}, prog: {}, daily: {}, set: { sound: true, music: true, free: false }, helped: false };
   try {
     const o = JSON.parse(localStorage.getItem(KEY) || '{}');
     for (const k of ['done', 'prog', 'daily']) if (o[k] && typeof o[k] === 'object') S[k] = o[k];
     Object.assign(S.set, o.set); S.helped = !!o.helped; S.last = o.last;
+    // 스테이지가 120개이던 때의 기록(s바다-번호)을 같은 퍼즐의 새 번호로 옮긴다
+    const FIRST = [0, 10, 25, 40, 60, 80, 100], moved = k => { const m = /^s(\d)-(\d+)$/.exec(k || ''); return m ? 'n' + (Puzzles.was[FIRST[m[1]] + +m[2]] + 1) : k; };
+    for (const b of [S.done, S.prog]) for (const k of Object.keys(b)) if (moved(k) !== k) { b[moved(k)] = b[k]; delete b[k]; }
+    S.last = moved(S.last);
   } catch (e) { /* 저장이 깨졌으면 처음부터 */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 저장할 수 없는 브라우저 */ } };
 
@@ -51,7 +55,8 @@
 
   // ── 게임 상태 ───────────────────────────────
   let G = null;
-  const stageKey = (z, i) => `s${z}-${i}`;
+  const stageKey = i => 'n' + (i + 1);
+  const seaOf = i => { const b = Math.floor(i / 10); return (b + 1) * 10 >= Puzzles.stages.length ? 6 : b % 7; };   // 10개마다 다음 바다로. 맨 끝은 어인섬
 
   function open(key, code, zone, name) {
     const p = Logic.decode(code), N = p.n * p.n, old = S.prog[key];
@@ -67,7 +72,7 @@
     note(G.free ? '틀려도 괜찮아요. 빨간 칸은 서로 부딪힌 자리예요.' : '한 번 누르면 X, 두 번 누르면 멤버가 앉아요.');
     if (!S.helped) { S.helped = true; save(); help(); }
   }
-  const openStage = (z, i) => { G = null; sea(z); open(stageKey(z, i), Puzzles.zones[z][i], Zones[z], `${i + 1}번`); G.z = z; G.i = i; S.last = G.key; save(); };
+  const openStage = i => { G = null; sea(seaOf(i)); open(stageKey(i), Puzzles.stages[i], Zones[seaOf(i)], `${i + 1}번`); G.i = i; S.last = G.key; save(); };
   function openDaily() {
     const d = dayNo(), k = dayKey(d); sea((d + 3) % 7);
     open('d' + k, Puzzles.daily[(d + 3) % Puzzles.daily.length], '오늘의 퍼즐', `${+k.slice(5, 7)}월 ${+k.slice(8)}일`); G.day = k;
@@ -126,19 +131,18 @@
     const { p } = G, n = p.n, h = G.hint;
     $('board').classList.toggle('hinting', !!h);
     cells.forEach((e, c) => {
-      const riv = rivals(c), on = G.on[c], auto = !on && S.set.auto && riv.length > 0;
-      const st = on ? 'on' : G.bad[c] ? 'bad' : G.mark[c] ? 'mark' : auto ? 'auto' : '';
+      const on = G.on[c], st = on ? 'on' : G.bad[c] ? 'bad' : G.mark[c] ? 'mark' : '';
       if (e.dataset.st !== st) {
         e.dataset.st = st;
         const i = e.firstChild; i.textContent = '';
         if (on) i.append(pic(G.mem[p.reg[c]].pic));
       }
-      e.classList.toggle('clash', on && riv.length > 0);
+      e.classList.toggle('clash', on && rivals(c).length > 0);
       e.classList.toggle('focus', !!h && h.focus.includes(c));
       e.classList.toggle('out', !!h && (h.out || []).includes(c));
       e.classList.toggle('cur', !!G.kb && G.cur === c);
       e.tabIndex = G.cur === c ? 0 : -1;
-      e.setAttribute('aria-label', `${((c / n) | 0) + 1}줄 ${c % n + 1}칸, ${G.mem[p.reg[c]].name} 구역, ${{ on: '앉음', bad: '틀린 자리', mark: 'X 표시', auto: '앉을 수 없음', '': '비어 있음' }[st]}`);
+      e.setAttribute('aria-label', `${((c / n) | 0) + 1}줄 ${c % n + 1}칸, ${G.mem[p.reg[c]].name} 구역, ${{ on: '앉음', bad: '틀린 자리', mark: 'X 표시', '': '비어 있음' }[st]}`);
     });
     [...$('roster').children].forEach((e, g) => e.classList.toggle('sat', G.on.some((v, c) => v && p.reg[c] === g)));
     const air = $('air'); air.textContent = '';
@@ -162,7 +166,7 @@
   // ── 두기 ───────────────────────────────────
   const push = () => { G.hist.push({ mark: G.mark.slice(), on: G.on.slice() }); if (G.hist.length > 200) G.hist.shift(); };
   const clearHint = () => { if (G.hint) { G.hint = null; note(''); } };
-  const locked = c => G.on[c] || G.bad[c] || (S.set.auto && !G.mark[c] && rivals(c).length > 0);
+  const locked = c => G.on[c] || G.bad[c];
 
   function place(c) {
     if (G.over || G.on[c]) return;
@@ -271,7 +275,6 @@
   function explain(s) {
     const out = '빨갛게 표시한 칸';
     switch (s.type) {
-      case 'seen': return `${josa(G.mem[G.p.reg[s.focus[0]]].name, '이/가')} 앉아 있으니 ${out}에는 아무도 앉을 수 없어요.`;
       case 'single': return `${unitName(s.unit)}에는 앉을 수 있는 칸이 하나만 남았어요.`;
       case 'regInRow': return `${josa(G.mem[s.unit.i].name, '은/는')} ${lineName('row', s.other)}에만 앉을 수 있어요. 그래서 ${out}은 비워 둬야 해요.`;
       case 'regInCol': return `${josa(G.mem[s.unit.i].name, '은/는')} ${lineName('col', s.other)}에만 앉을 수 있어요. 그래서 ${out}은 비워 둬야 해요.`;
@@ -285,7 +288,7 @@
     const N = G.p.n ** 2, bad = list(G.mark).filter(isSol), wrong = list(G.on).filter(c => !isSol(c));
     if (wrong.length) return { focus: [wrong[0]], text: `${josa(G.mem[G.p.reg[wrong[0]]].name, '이/가')} 앉은 자리가 맞지 않아요.`, act: '일으키기', run: () => { G.on[wrong[0]] = false; } };
     if (bad.length) return { focus: [bad[0]], text: '이 칸의 X는 잘못 그었어요. 다시 살펴봐요.', act: 'X 지우기', run: () => { G.mark[bad[0]] = false; } };
-    const cand = Array.from({ length: N }, (_, c) => !G.on[c] && !G.mark[c] && !G.bad[c] && !(S.set.auto && rivals(c).length));
+    const cand = Array.from({ length: N }, (_, c) => !G.on[c] && !G.mark[c] && !G.bad[c] && !rivals(c).length);   // 이미 앉은 멤버와 부딪히는 칸은 뻔하니 힌트로 쓰지 않는다
     const s = Logic.nextStep(G.p, cand, G.on);
     if (!s || s.type === 'broken') { const c = G.p.sol.map((k, r) => r * G.p.n + k).find(c => !G.on[c]); return { focus: [c], text: `${josa(G.mem[G.p.reg[c]].name, '은/는')} 여기에 앉아요.`, act: '앉히기', cell: c }; }
     if (s.place !== undefined) return { focus: [s.place], text: explain(s), act: '앉히기', cell: s.place };
@@ -307,8 +310,9 @@
 
   function streak() { let n = dayNo(), k = 0; if (!S.daily[dayKey(n)]) n--; while (S.daily[dayKey(n)]) { k++; n--; } return k; }
   const nextOpen = () => { // 마지막으로 하던 스테이지부터 찾고, 끝까지 없으면 처음으로 돌아간다
-    const all = Puzzles.zones.flatMap((l, z) => l.map((_, i) => [z, i])), at = Math.max(0, all.findIndex(([z, i]) => stageKey(z, i) === S.last));
-    return [...all.slice(at), ...all.slice(0, at)].find(([z, i]) => !S.done[stageKey(z, i)]) || null;
+    const n = Puzzles.stages.length, at = Math.max(0, (parseInt((S.last || '').slice(1), 10) || 1) - 1);
+    for (let k = 0; k < n; k++) if (!S.done[stageKey((at + k) % n)]) return (at + k) % n;
+    return null;
   };
 
   function win() {
@@ -336,9 +340,9 @@
           acts.firstChild.textContent = ok ? '복사했어요' : '복사하지 못했어요';
         }), btn('btn wood', '첫 화면으로', home));
       } else {
-        const nx = g.i + 1 < Puzzles.zones[g.z].length ? [g.z, g.i + 1] : g.z + 1 < Zones.length ? [g.z + 1, 0] : null;
-        if (nx) acts.append(btn('btn gold', nx[0] === g.z ? '다음 스테이지' : `다음 바다: ${Zones[nx[0]]}`, () => { closeModal(); openStage(...nx); }));
-        acts.append(btn('btn wood', '스테이지 고르기', map));
+        const nx = g.i + 1;
+        if (nx < Puzzles.stages.length) acts.append(btn('btn gold', seaOf(nx) === seaOf(g.i) ? '다음 스테이지' : `다음 바다: ${Zones[seaOf(nx)]}`, () => { onClose = null; closeModal(); openStage(nx); }));
+        acts.append(btn('btn wood', '스테이지 고르기', () => map()));
       }
       d.append(acts); modal(g.day ? '오늘도 모두 만났어요' : '모두 제자리에!', d, home);
     }, 900 + g.p.n * 60);
@@ -370,22 +374,26 @@
     if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
   });
 
-  function map() {
-    const d = el('div', 'map');
-    const nx = nextOpen();
-    Zones.forEach((name, z) => {
-      const list = Puzzles.zones[z], done = list.filter((_, i) => S.done[stageKey(z, i)]).length, n = Logic.decode(list[0]).n;
-      const h = el('h3'); h.append(el('span', '', name), el('small', '', `멤버 ${n}명`), el('em', '', `${done} / ${list.length}`));
+  function map(tab) { // 100개씩 나눠 보여 주고, 10개 묶음마다 한 단락
+    const d = el('div', 'map'), nx = nextOpen(), all = Puzzles.stages, now = typeof tab === 'number' ? tab : Math.floor((nx === null ? 0 : nx) / 100);
+    const tabs = el('div', 'tabs');
+    for (let t = 0; t * 100 < all.length; t++) {
+      const b = btn('tab', `${t * 100 + 1}~${Math.min(all.length, t * 100 + 100)}`, () => map(t)); b.setAttribute('aria-pressed', t === now); tabs.append(b);
+    }
+    d.append(tabs, el('p', 'dim', '10번까지 점점 어려워지고, 다음 바다에서 다시 쉬워져요.'));
+    for (let a = now * 100; a < Math.min(all.length, now * 100 + 100); a += 10) {
+      const ids = all.slice(a, a + 10).map((_, k) => a + k), size = ids.map(i => all[i].split('|')[1].length);
+      const h = el('h3'); h.append(el('span', '', Zones[seaOf(a)]), el('small', '', `멤버 ${Math.min(...size)}~${Math.max(...size)}명`), el('em', '', `${ids.filter(i => S.done[stageKey(i)]).length} / ${ids.length}`));
       const g = el('div', 'grid');
-      list.forEach((_, i) => {
-        const k = stageKey(z, i), r = S.done[k], b = btn('stage' + (r ? ' done' : '') + (nx && nx[0] === z && nx[1] === i ? ' next' : ''), String(i + 1), () => { onClose = null; closeModal(); openStage(z, i); });
-        b.setAttribute('aria-label', `${name} ${i + 1}번${r ? `, 별 ${r.star}개` : S.prog[k] ? ', 하는 중' : ''}`);
+      for (const i of ids) {
+        const k = stageKey(i), r = S.done[k], b = btn('stage' + (r ? ' done' : '') + (nx === i ? ' next' : ''), String(i + 1), () => { onClose = null; closeModal(); openStage(i); });
+        b.setAttribute('aria-label', `${i + 1}번${r ? `, 별 ${r.star}개` : S.prog[k] ? ', 하는 중' : ''}`);
         b.append(r ? starRow(r.star) : el('small', '', S.prog[k] ? '하는 중' : '')); g.append(b);
-      });
+      }
       d.append(h, g);
-    });
+    }
     modal('스테이지 고르기', d, G && G.over ? home : undefined);
-    const t = d.querySelector('.next'); if (t) { t.scrollIntoView({ block: 'center' }); t.focus({ preventScroll: true }); }
+    const t = d.querySelector('.next') || tabs.children[now]; if (typeof tab === 'number') tabs.children[now].focus({ preventScroll: true }); else { t.scrollIntoView({ block: 'center' }); t.focus({ preventScroll: true }); }
   }
 
   function mini(n, reg, marks) { // 설명용 작은 판
@@ -410,7 +418,6 @@
     const sw = (k, t, s, after) => { const l = el('label'), i = el('input'), w = el('span'); i.type = 'checkbox'; i.checked = S.set[k]; w.append(el('b', '', t), el('small', '', s)); l.append(w, i, el('i')); i.onchange = () => { S.set[k] = i.checked; if (after) after(); save(); Sound.play('button'); draw(); }; d.append(l); };
     sw('sound', '효과음', '누를 때와 앉힐 때 소리가 나요', syncSound);
     sw('music', '배경음악', '느긋한 음악이 계속 흘러요', syncSound);
-    sw('auto', '자동 X', '멤버가 앉으면 못 앉는 칸을 알아서 X로 채워요');
     sw('free', '산소 걱정 없이', '틀려도 산소가 줄지 않아요. 별은 하나만 받고, 다음 판부터 바뀌어요');
     const a = el('div', 'acts'); a.append(btn('btn wood', '하는 법', help)); 
     const wipe = btn('btn cream', '기록 지우기', () => {
@@ -427,8 +434,8 @@
     keep(); G = null; onClose = null; $('modal').hidden = true; sea('home'); show('home');
     const nx = nextOpen(), k = dayKey(dayNo()), dd = S.daily[k], p = $('goPlay'), q = $('goDaily');
     p.textContent = ''; q.textContent = '';
-    p.append(el('b', '', nx && S.last ? '이어서 하기' : nx ? '시작하기' : '처음부터 다시 보기'), el('small', '', nx ? `${Zones[nx[0]]} ${nx[1] + 1}번` : '모든 스테이지를 끝냈어요'));
-    p.onclick = () => { Sound.play('button'); if (nx) openStage(...nx); else map(); };
+    p.append(el('b', '', nx !== null && S.last ? '이어서 하기' : nx !== null ? '시작하기' : '처음부터 다시 보기'), el('small', '', nx !== null ? `${Zones[seaOf(nx)]} ${nx + 1}번` : '모든 스테이지를 끝냈어요'));
+    p.onclick = () => { Sound.play('button'); if (nx !== null) openStage(nx); else map(); };
     const w = el('span'); w.append(el('b', '', '오늘의 퍼즐'), el('small', '', dd ? `오늘 완료 ${fmt(dd.t)} · ${streak()}일 연속` : `${+k.slice(5, 7)}월 ${+k.slice(8)}일${streak() ? ` · ${streak()}일 연속` : ''}`));
     q.append(icon(dd ? 'check' : 'cal'), w);
     q.onclick = () => { Sound.play('button'); openDaily(); };
