@@ -71,6 +71,7 @@
     show('game'); build(); draw();
     note(G.free ? '틀려도 괜찮아요. 빨간 칸은 서로 부딪힌 자리예요.' : '한 번 누르면 X, 두 번 누르면 멤버가 앉아요.');
     if (!S.helped) { S.helped = true; save(); help(); }
+    drown();   // 산소가 떨어진 채로 나갔다 오면 그 창부터
   }
   const openStage = i => { G = null; sea(seaOf(i)); open(stageKey(i), Puzzles.stages[i], Zones[seaOf(i)], `${i + 1}번`); G.i = i; S.last = G.key; save(); };
   function openDaily() {
@@ -173,18 +174,14 @@
     if (G.over || G.on[c]) return;
     clearHint();
     if (!G.free) {
-      const riv = rivals(c);
-      if (riv.length) {
-        riv.forEach(d => pop(cells[d], 'shake')); draw();
-        const n = G.p.n, d = riv[0], m = G.mem[G.p.reg[d]].name;
-        const why = G.p.reg[c] === G.p.reg[d] ? '같은 구역이에요' : ((c / n) | 0) === ((d / n) | 0) ? '같은 가로줄이에요' : c % n === d % n ? '같은 세로줄이에요' : '바로 닿는 자리예요';
-        note(`${josa(m, '과/와')} ${why}. 산소는 줄지 않았어요.`); return;
-      }
-      if (G.bad[c]) return;
-      if (!isSol(c)) {
+      if (G.bad[c] || G.air <= 0) return;
+      if (!isSol(c)) {   // 앉은 멤버와 겹치는 자리도 똑같이 틀린 자리다
+        const n = G.p.n, riv = rivals(c), d = riv[0];
+        const why = !riv.length ? `여기는 ${G.mem[G.p.reg[c]].name} 자리가 아니에요`
+          : `${josa(G.mem[G.p.reg[d]].name, '과/와')} ${G.p.reg[c] === G.p.reg[d] ? '같은 구역이에요' : ((c / n) | 0) === ((d / n) | 0) ? '같은 가로줄이에요' : c % n === d % n ? '같은 세로줄이에요' : '바로 닿는 자리예요'}`;
         G.air--; G.wrong++; G.bad[c] = true; G.mark[c] = false;
-        Sound.play('wrong'); draw(); pop(cells[c], 'shake'); pop($('air'), 'shake');
-        note(`여기는 ${G.mem[G.p.reg[c]].name} 자리가 아니에요. 산소가 하나 줄었어요.`, 'warn'); keep();
+        Sound.play('wrong'); draw(); [c, ...riv].forEach(x => pop(cells[x], 'shake')); pop($('air'), 'shake');
+        note(`${why}. 산소가 하나 줄었어요.`, 'warn'); keep();
         if (G.air <= 0) setTimeout(drown, 650);
         return;
       }
@@ -356,7 +353,7 @@
     }, 900 + g.p.n * 60);
   }
   function drown() {
-    if (!G || G.over) return;
+    if (!G || G.over || G.free || G.air > 0) return;
     const d = el('div', 'win'), acts = el('div', 'acts');
     d.append(pic('art/shark/gasp.webp', 'shark'), el('p', 'lead', '산소를 다 썼어요.'), el('p', '', '물 위에서 숨을 고르고 이어서 하거나, 처음부터 다시 할 수 있어요.'));
     acts.append(btn('btn gold', '산소 채우고 이어서', () => { G.air = 3; G.refill = true; closeModal(); draw(); keep(); note('산소를 채웠어요. 빨간 X는 틀린 자리예요.'); }),
@@ -416,7 +413,7 @@
     add(mini(4, 'aaabacbbccbdcddd', { 0: 'x', 1: 'o', 2: 'x', 4: 'x' }), '한 색에 한 명', '색 구역마다 주인이 정해져 있어요. 자기 구역에 한 명만 앉아요.');
     add(mini(4, 'aabbaabbccddccdd', { 0: 'x', 1: 'x', 2: 'x', 4: 'x', 5: 'o', 6: 'x', 8: 'x', 9: 'x', 10: 'x' }), '서로 닿지 않게', '옆자리는 물론 대각선으로도 붙어 앉을 수 없어요.');
     const ul = el('ul');
-    ['한 번 누르기: 못 앉는 칸에 X 긋기', '두 번 누르기(또는 오른쪽 단추): 멤버 앉히기', '누른 채 끌기: X 여러 칸 긋기', '틀린 자리에 앉히면 산소가 하나 줄어요. 산소는 세 개예요.', '모든 퍼즐은 찍지 않고 풀 수 있어요. 막히면 힌트가 이유를 알려 줘요. 힌트는 한 판에 세 번이에요.'].forEach(t => ul.append(el('li', '', t)));
+    ['한 번 누르기: 못 앉는 칸에 X 긋기', '두 번 누르기(또는 오른쪽 단추): 멤버 앉히기', '누른 채 끌기: X 여러 칸 긋기', '틀린 자리에 앉히거나 다른 멤버와 겹치면 산소가 하나 줄어요. 산소는 세 개예요.', '모든 퍼즐은 찍지 않고 풀 수 있어요. 막히면 힌트가 이유를 알려 줘요. 힌트는 한 판에 세 번이에요.'].forEach(t => ul.append(el('li', '', t)));
     d.append(ul); const a = el('div', 'acts'); a.append(btn('btn gold', '알겠어요', closeModal)); d.append(a);
     modal('하는 법', d, undefined);
   }
